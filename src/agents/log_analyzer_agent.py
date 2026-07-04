@@ -4,7 +4,9 @@ import sys
 import json
 from pathlib import Path
 
-from src.core import chat, pick_log_file
+from src.core import chat, pick_log_file, get_logger
+
+logger = get_logger("log_analyzer_agent")
 
 
 # Project paths
@@ -59,8 +61,8 @@ def main():
     log_file = pick_log_file(file_arg, LOG_DIR)
     log_content = log_file.read_text(encoding="utf-8")
 
-    print(f"📄 Analyzing: {log_file.name}")
-    print(f"📏 Log size: {len(log_content)} characters")
+    logger.info(f"📄 Analyzing: {log_file.name}")
+    logger.info(f"📏 Log size: {len(log_content)} characters")
 
     # 2. Build messages
     messages = [
@@ -69,8 +71,14 @@ def main():
     ]
 
     # 3. Call LLM (single call for all outputs)
-    print("🤖 Running analysis...")
-    response = chat(messages)
+    logger.info("🤖 Running analysis...")
+    result = chat(messages)
+    response = result["response"]
+    metadata = result["metadata"]
+    
+    logger.info(f"LLM call: {metadata['provider']}/{metadata['model']}, "
+                 f"{metadata['total_tokens']} tokens, {metadata['duration_ms']}ms")
+    logger.info(f"Cost: ${metadata['cost_usd']:.6f} ({metadata['total_tokens']} tokens)")
 
     # 4. Split response into 3 parts: text, JSON, executive
     text_report = response
@@ -102,17 +110,17 @@ def main():
         json_data = json.loads(json_text)
         json_file = OUT_DIR / f"{log_file.stem}_analysis.json"
         json_file.write_text(json.dumps(json_data, indent=2), encoding="utf-8")
-        print(f"📊 JSON saved: {json_file.relative_to(ROOT)}")
+        logger.info(f"📊 JSON saved: {json_file.relative_to(ROOT)}")
     except json.JSONDecodeError as e:
-        print(f"⚠️  JSON parsing failed: {e}")
+        logger.info(f"⚠️  JSON parsing failed: {e}")
 
     # 7. Save executive summary
     exec_file = OUT_DIR / f"{log_file.stem}_executive.txt"
     exec_file.write_text(exec_summary, encoding="utf-8")
 
-    print(f"✅ Analysis complete")
-    print(f"📝 Technical report: {report_file.relative_to(ROOT)}")
-    print(f"👔 Executive summary: {exec_file.relative_to(ROOT)}")
+    logger.info(f"✅ Analysis complete")
+    logger.info(f"📝 Technical report: {report_file.relative_to(ROOT)}")
+    logger.info(f"👔 Executive summary: {exec_file.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

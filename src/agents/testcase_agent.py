@@ -6,7 +6,9 @@ from typing import List, Dict
 
 import pandas as pd
 
-from src.core import chat, pick_requirement, parse_json_safely
+from src.core import chat, pick_requirement, parse_json_safely, get_logger
+
+logger = get_logger("testcase_agent")
 
 # Project paths
 ROOT = Path(__file__).resolve().parents[2]
@@ -71,18 +73,24 @@ def main():
     req_file = pick_requirement(file_arg, REQ_DIR)
     requirement = req_file.read_text(encoding="utf-8")
 
-    print(f"📄 Processing: {req_file.name}")
+    logger.info(f"📄 Processing: {req_file.name}")
 
     # 2. Build messages for LLM
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": f"Requirement:\\n\\n{requirement}"}
     ]
+    logger.info("🤖 Building messages for LLM...")
 
     # 3. Call LLM
-    print("🤖 Calling LLM...")
-    response = chat(messages)
-
+    logger.info("🤖 Calling LLM...")
+    result = chat(messages)
+    response = result["response"]
+    metadata = result["metadata"]
+    logger.info(f"LLM call: {metadata['provider']}/{metadata['model']}, "
+                 f"{metadata['total_tokens']} tokens, {metadata['duration_ms']}ms")
+    logger.info(f"Cost: ${metadata['cost_usd']:.6f} ({metadata['total_tokens']} tokens)")
+    
     # 4. Parse JSON response
     raw_file = OUT_DIR / "raw_output.txt"
     test_cases = parse_json_safely(response, raw_file)
@@ -91,9 +99,9 @@ def main():
     csv_file = OUT_DIR / "test_cases.csv"
     save_as_csv(test_cases, csv_file)
 
-    print(f"✅ Generated {len(test_cases)} test cases")
-    print(f"📝 Raw output: {raw_file.relative_to(ROOT)}")
-    print(f"📊 CSV saved: {csv_file.relative_to(ROOT)}")
+    logger.info(f"✅ Generated {len(test_cases)} test cases")
+    logger.debug(f"📝 Raw output: {raw_file.relative_to(ROOT)}")
+    logger.debug(f"📊 CSV saved: {csv_file.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
