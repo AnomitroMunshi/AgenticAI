@@ -15,7 +15,9 @@ def main():
         "test_cases": [],
         "errors": [],
         "validation_status": "pending",
-        "retry_count": 0
+        "retry_count": 0,
+        "human_approval": "pending",
+        "human_feedback": ""
     }
     
     # Run Graph
@@ -27,11 +29,11 @@ def main():
     logger.info(f"Validation: {final_state.get('validation_status', 'unknown')}")
     logger.info(f"Retries: {final_state.get('retry_count', 0)}")
     
+    if final_state.get('human_feedback'):
+        logger.info(f"Human Feedback: {final_state['human_feedback']}")
+    
     if final_state.get('errors'):
         logger.error(f"Errors: {final_state['errors']}")
 
 if __name__ == "__main__":
     main()
-
-    
-

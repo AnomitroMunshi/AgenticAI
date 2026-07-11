@@ -143,16 +143,110 @@ def route_after_validation(state: TestCaseState) -> str:
     validation_status = state.get("validation_status", "pending")
     retry_count = state.get("retry_count", 0)
 
-    # If passed validation → save
+    # If passed validation → show preview for human approval
     if validation_status == "pass":
-        logger.info("✅ Routing to SAVE")
-        return "save"
+        logger.info("✅ Routing to PREVIEW (for human approval)")
+        return "preview"  # Changed from "save" to "preview"
 
     # If failed but can retry → retry
     if validation_status == "fail" and retry_count < 3:
         logger.warning(f"⚠️ Routing to RETRY (attempt {retry_count + 1}/3)")
         return "retry"
 
-    # If max retries reached → save anyway
-    logger.error("❌ Max retries reached, routing to SAVE")
-    return "save"
+    # If max retries reached → show preview anyway (human decides)
+    logger.error("❌ Max retries reached, routing to PREVIEW")
+    return "preview"  # Changed from "save" to "preview"
+
+def show_preview(state: TestCaseState) -> TestCaseState:
+    """Show test cases preview to human for approval."""
+    test_cases = state.get("test_cases", [])
+
+    print("\n" + "="*60)
+    print("📋 TEST CASES PREVIEW - AWAITING APPROVAL")
+    print("="*60)
+
+    for i, tc in enumerate(test_cases, 1):
+        print(f"\n[{i}] {tc.get('id', 'N/A')}: {tc.get('title', 'N/A')}")
+        print(f"    Priority: {tc.get('priority', 'N/A')}")
+        print(f"    Steps: {len(tc.get('steps', []))} steps")
+        print(f"    Expected: {tc.get('expected', 'N/A')[:50]}...")
+
+    print("\n" + "="*60)
+    print(f"Total: {len(test_cases)} test cases generated")
+    print("="*60 + "\n")
+
+    logger.info(f"Preview shown: {len(test_cases)} test cases")
+    return {"human_approval": "pending"}
+
+def human_approval(state: TestCaseState) -> TestCaseState:
+    """Wait for human approval decision."""
+
+    print("\n🤔 What would you like to do?")
+    print("  1. APPROVE - Save test cases")
+    print("  2. REJECT - Regenerate test cases")
+    print("  3. VIEW - Show full details")
+
+    while True:
+        choice = input("\nEnter choice (1/2/3): ").strip()
+
+        if choice == "1":
+            logger.info("✅ Human APPROVED test cases")
+            return {
+                "human_approval": "approved",
+                "human_feedback": "Approved by user"
+            }
+
+        elif choice == "2":
+            feedback = input("Why reject? (optional): ").strip()
+            logger.warning(f"❌ Human REJECTED test cases: {feedback}")
+            return {
+                "human_approval": "rejected",
+                "human_feedback": feedback or "No feedback provided"
+            }
+
+        elif choice == "3":
+            _show_full_details(state)
+            continue  # Ask again
+
+        else:
+            print("❌ Invalid choice. Please enter 1, 2, or 3.")
+
+def _show_full_details(state: TestCaseState):
+    """Show complete test case details."""
+    test_cases = state.get("test_cases", [])
+
+    print("\n" + "="*60)
+    print("📝 FULL TEST CASE DETAILS")
+    print("="*60)
+
+    for i, tc in enumerate(test_cases, 1):
+        print(f"\n{'─'*60}")
+        print(f"Test Case #{i}")
+        print(f"{'─'*60}")
+        print(f"ID:       {tc.get('id', 'N/A')}")
+        print(f"Title:    {tc.get('title', 'N/A')}")
+        print(f"Priority: {tc.get('priority', 'N/A')}")
+        print(f"\nSteps:")
+        for j, step in enumerate(tc.get('steps', []), 1):
+            print(f"  {j}. {step}")
+        print(f"\nExpected Result:")
+        print(f"  {tc.get('expected', 'N/A')}")
+
+    print("\n" + "="*60 + "\n")
+    
+def route_after_human_approval(state: TestCaseState) -> str:
+    """Decide next node based on human decision."""
+
+    approval = state.get("human_approval", "pending")
+
+    if approval == "approved":
+        logger.info("✅ Human approved - routing to SAVE")
+        return "save"
+
+    elif approval == "rejected":
+        logger.warning("❌ Human rejected - routing to RETRY")
+        return "retry"
+
+    else:
+        logger.error("⚠️ Unknown approval status - routing to SAVE")
+        return "save"

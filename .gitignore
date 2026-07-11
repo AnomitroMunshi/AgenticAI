@@ -29,3 +29,7 @@ env/
 
 # Outputs (optional - depends if you want to track generated files)
 outputs/
+
+data/vector_store/
+.chroma/
+chroma.sqlite3

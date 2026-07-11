@@ -17,3 +17,8 @@ langchain-community==0.4.2
 
 # LangGraph
 langgraph==1.2.7
+
+# RAG & Vector Databases
+chromadb==1.5.9
+langchain-chroma==1.1.0
+sentence-transformers==5.6.0
